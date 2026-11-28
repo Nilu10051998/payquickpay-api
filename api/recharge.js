@@ -11,12 +11,16 @@ export default async function handler(req, res) {
     const src = req.method === 'POST' ? (req.body || {}) : (req.query || {});
     const { number, amount, operatorcode, circlecode, orderid } = src;
 
-    const username = process.env.A1_USER;
-    const pwd = process.env.A1_PWD;
+    // PERMANENT FIX - Token Auth, Password nuhen
+    // Vercel re A1_PWD re Token basithiba - a1t_... wala
+    const token = process.env.A1_PWD || process.env.A1_TOKEN;
     const proxy = process.env.PROXY_URL;
 
     if (!number || !operatorcode || !amount) {
       return res.status(200).json({ status: 'Failed', message: 'Missing number / operator / amount' });
+    }
+    if (!token) {
+      return res.status(200).json({ status: 'Failed', message: 'Token not set in Vercel' });
     }
 
     // FIX 1: Circle Code - Odisha = 23, 0 nuhen
@@ -24,7 +28,8 @@ export default async function handler(req, res) {
     // FIX 2: Order ID - Khali Number, PQ nuhen
     const finalOrderId = (orderid || String(Date.now())).replace(/[^0-9]/g, '').slice(-12) || String(Date.now());
 
-    const url = `https://business.a1topup.com/recharge/api?username=${encodeURIComponent(username)}&pwd=${encodeURIComponent(pwd)}&circlecode=${finalCircle}&operatorcode=${encodeURIComponent(operatorcode)}&number=${encodeURIComponent(number)}&amount=${encodeURIComponent(amount)}&orderid=${encodeURIComponent(finalOrderId)}&format=json`;
+    // FIX 3: Token Auth - username+pwd badale token
+    const url = `https://business.a1topup.com/recharge/api?token=${encodeURIComponent(token)}&circlecode=${finalCircle}&operatorcode=${encodeURIComponent(operatorcode)}&number=${encodeURIComponent(number)}&amount=${encodeURIComponent(amount)}&orderid=${encodeURIComponent(finalOrderId)}&format=json`;
 
     const agent = proxy ? new HttpsProxyAgent(proxy) : undefined;
 
@@ -36,7 +41,7 @@ export default async function handler(req, res) {
       }).on('error', (e) => reject(e));
     });
 
-    console.log('A1 RAW VIA PROXY:', data.slice(0, 500));
+    console.log('A1 RAW VIA PROXY TOKEN:', data.slice(0, 500));
 
     let parsed;
     try { parsed = JSON.parse(data); } catch(e) {
